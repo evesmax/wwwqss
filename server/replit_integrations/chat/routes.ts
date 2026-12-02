@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenAI } from "@google/genai";
+import { generateContentStreamTracked } from "../../aiUsage";
 import { chatStorage } from "./storage";
 
 /*
@@ -93,11 +94,11 @@ export function registerChatRoutes(app: Express): void {
       res.setHeader("Connection", "keep-alive");
 
       // Stream response from Gemini
-      const stream = await ai.models.generateContentStream({
-        model: "gemini-2.5-flash",
+      const stream = await generateContentStreamTracked(ai, {
+        model: "gemini-3.6-flash",
         contents: chatMessages,
         config: { maxOutputTokens: 8192 },
-      });
+      }, "chat_conversaciones");
 
       let fullResponse = "";
 

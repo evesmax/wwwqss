@@ -1,6 +1,7 @@
 // Turns a dictated transcript into a ticket draft (title + detail). The AI call is injected so the
 // parsing/fallback logic is testable without network.
 import { GoogleGenAI, Type } from "@google/genai";
+import { generateContentTracked } from "../aiUsage";
 
 export type Draft = { title: string; description: string; ai: boolean };
 export const MAX_TRANSCRIPT = 8000;
@@ -39,10 +40,10 @@ const makeAi = () => process.env.AI_INTEGRATIONS_GEMINI_BASE_URL
 
 export async function draftFromTranscript(transcript: string, type: string, call?: (prompt: string) => Promise<string | undefined>): Promise<Draft> {
   const text = transcript.slice(0, MAX_TRANSCRIPT);
-  const run = call ?? (async (prompt: string) => (await makeAi().models.generateContent({
+  const run = call ?? (async (prompt: string) => (await generateContentTracked(makeAi(), {
     model: "gemini-3.6-flash", contents: prompt,
     config: { responseMimeType: "application/json", responseSchema: { type: Type.OBJECT, properties: { title: { type: Type.STRING }, description: { type: Type.STRING } }, required: ["title", "description"] } },
-  })).text);
+  }, "borrador_ticket")).text);
   try { return parseDraft(await Promise.race([run(buildPrompt(text, type)), new Promise<undefined>((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]), text); }
   catch { return fallbackDraft(text); }
 }

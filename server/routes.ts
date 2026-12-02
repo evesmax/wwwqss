@@ -12,6 +12,7 @@ import { users, roles, permissions, rolePermissions, userRoles } from "@shared/s
 import { eq, and } from "drizzle-orm";
 import { hashPassword, verifyPassword, getUserPermissions, getUserRoles, seedAdminUser, publicUser } from "./auth";
 import { registerChatRoutes } from "./replit_integrations/chat";
+import { generateContentStreamTracked } from "./aiUsage";
 import { registerCatalogRoutes } from "./catalogRoutes";
 import { registerPipelineRoutes } from "./pipelineRoutes";
 import { registerSalesAgentRoutes } from "./salesAgentRoutes";
@@ -603,11 +604,11 @@ Responde SIEMPRE en español. Sé conciso pero completo. Usa formato con viñeta
         config.tools = [{ googleSearch: {} }];
       }
 
-      const stream = await ai.models.generateContentStream({
-        model: "gemini-2.5-flash",
+      const stream = await generateContentStreamTracked(ai, {
+        model: "gemini-3.6-flash",
         contents,
         config,
-      });
+      }, "admin_chat");
 
       for await (const chunk of stream) {
         const text = chunk.text || "";
