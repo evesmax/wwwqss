@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenAI, Type } from "@google/genai";
+import { generateContentTracked } from "./aiUsage";
 import { createLeadFromAgent } from "./leadCapture";
 import { checkRateLimit } from "./rateLimiter";
 
@@ -115,14 +116,14 @@ export function registerSalesAgentRoutes(app: Express): void {
         { role: "user", parts: [{ text: message }] },
       ];
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentTracked(ai, {
         model: "gemini-3.6-flash",
         contents,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
           tools: [CREAR_LEAD_TOOL],
         },
-      });
+      }, "agente_ventas");
 
       const call = response.functionCalls?.[0];
 
