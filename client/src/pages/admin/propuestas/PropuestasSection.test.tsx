@@ -101,6 +101,15 @@ describe("PropuestasSection", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Solo se permiten archivos HTML o PDF");
   });
 
+  it("el error al subir una versión aparece junto a su formulario", async () => {
+    const user = await setup();
+    await user.click(btn(card("Opción B"), "Subir versión"));
+    await user.click(screen.getByRole("button", { name: "Subir" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.closest("form")).not.toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
   it("eliminar pide confirmación avisando de los links", async () => {
     const user = await setup();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);

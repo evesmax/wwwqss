@@ -34,8 +34,8 @@ function Links({ url, label, enabled, onCopy }: { url: string; label: string; en
   );
 }
 
-function UploadForm({ nueva, busy, onSubmit, onCancel, onError }: {
-  nueva: boolean; busy: boolean; onSubmit: (titulo: string, file: File, nota: string) => void; onCancel: () => void; onError: (m: string) => void;
+function UploadForm({ nueva, busy, error, onSubmit, onCancel, onError }: {
+  nueva: boolean; busy: boolean; error: string; onSubmit: (titulo: string, file: File, nota: string) => void; onCancel: () => void; onError: (m: string) => void;
 }) {
   const [titulo, setTitulo] = useState("");
   const [nota, setNota] = useState("");
@@ -61,6 +61,7 @@ function UploadForm({ nueva, busy, onSubmit, onCancel, onError }: {
         <input className={input} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
       </label>
       <p className="text-[11px] text-gray-500">HTML o PDF en un solo archivo, máximo 10 MB.{!nueva && " La versión nueva queda vigente al subirla."}</p>
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={busy}>{busy ? "Subiendo…" : "Subir"}</button>
         <button type="button" className={btn} disabled={busy} onClick={onCancel}>Cancelar</button>
@@ -122,7 +123,7 @@ export default function PropuestasSection({ oportunidadId, initial, onChange }: 
   };
 
   const abrir = (target: number | "nueva") => { setError(""); setAviso(""); setUploadFor(target); };
-  const form = (nueva: boolean) => <UploadForm nueva={nueva} busy={busy} onSubmit={subir} onError={setError} onCancel={() => { setError(""); setUploadFor(null); }} />;
+  const form = (nueva: boolean) => <UploadForm nueva={nueva} busy={busy} error={error} onSubmit={subir} onError={setError} onCancel={() => { setError(""); setUploadFor(null); }} />;
 
   const version = (p: PropuestaDto, v: VersionDto) => (
     <li key={v.id} aria-label={`Versión ${v.numero}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
@@ -145,7 +146,7 @@ export default function PropuestasSection({ oportunidadId, initial, onChange }: 
         <h3 className="text-sm font-bold text-gray-900">Propuestas</h3>
         <button type="button" className={primary} onClick={() => abrir("nueva")}>Nueva propuesta</button>
       </div>
-      {error && <p role="alert" className="text-xs text-red-600 mb-2">{error}</p>}
+      {error && uploadFor === null && <p role="alert" className="text-xs text-red-600 mb-2">{error}</p>}
       {aviso && <p role="status" className="text-xs text-green-700 mb-2 break-all">{aviso}</p>}
       {uploadFor === "nueva" && form(true)}
       {propuestas === null && !error && <p className="text-xs text-gray-400">Cargando…</p>}
