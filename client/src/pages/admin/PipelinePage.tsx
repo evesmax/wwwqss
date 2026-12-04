@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { apiRequest } from "@/lib/queryClient";
+import PropuestasSection from "./propuestas/PropuestasSection";
 import {
   Plus,
   TrendingUp,
@@ -295,7 +296,7 @@ export default function PipelinePage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("¿Eliminar esta oportunidad?")) return;
+    if (!confirm("¿Eliminar esta oportunidad? Los links de sus propuestas dejarán de funcionar.")) return;
     try {
       await apiRequest("DELETE", `/api/pipeline/oportunidades/${id}`);
       fetchAll();
@@ -962,6 +963,10 @@ export default function PipelinePage() {
               <div><span className="text-xs text-gray-500">Probabilidad</span><p className="text-sm font-medium">{selectedOp.probabilidad}%</p></div>
               <div><span className="text-xs text-gray-500">Valor Estimado</span><p className="text-sm font-bold text-gray-900">{formatCurrency(selectedOp.valorEstimado)}</p></div>
               <div><span className="text-xs text-gray-500">Responsable</span><p className="text-sm font-medium">{selectedOp.responsable?.fullName || "-"}</p></div>
+            </div>
+
+            <div className="mb-6">
+              <PropuestasSection key={selectedOp.id} oportunidadId={selectedOp.id} />
             </div>
 
             <div className="mb-6">
