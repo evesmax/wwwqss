@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { apiRequest } from "@/lib/queryClient";
+import { Link } from "wouter";
 import {
   Plus, Edit2, Trash2, X, Users, PlusCircle, MinusCircle,
-  Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
+  Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, FileText,
 } from "lucide-react";
 
 interface TipoNegocio {
@@ -352,6 +353,9 @@ export default function ClientesPage() {
                   <td className="px-4 py-3 text-gray-500">{c.telefonoContacto || "—"}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
+                      <Link href={`/catalogs/clientes/${c.id}`} title="Propuestas" aria-label="Propuestas" className="p-2 hover:bg-blue-50 rounded-lg transition">
+                        <FileText className="w-4 h-4 text-[#00aeef]" />
+                      </Link>
                       <button onClick={() => openEdit(c)} className="p-2 hover:bg-gray-100 rounded-lg transition">
                         <Edit2 className="w-4 h-4 text-gray-500" />
                       </button>
