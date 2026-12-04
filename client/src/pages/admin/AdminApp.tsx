@@ -6,6 +6,7 @@ import RolesPage from "./RolesPage";
 import UsersPage from "./UsersPage";
 import TiposNegocioPage from "./TiposNegocioPage";
 import ClientesPage from "./ClientesPage";
+import ClientePropuestasPage from "./ClientePropuestasPage";
 import EtapasVentaPage from "./EtapasVentaPage";
 import ProductosPage from "./ProductosPage";
 import KpisPage from "./KpisPage";
@@ -94,6 +95,9 @@ export default function AdminApp() {
         <Route path="/roles" component={RolesPage} />
         <Route path="/users" component={UsersPage} />
         <Route path="/catalogs/tipos-negocio" component={TiposNegocioPage} />
+        <Route path="/catalogs/clientes/:id">
+          {(params) => <ClientePropuestasPage id={params.id} />}
+        </Route>
         <Route path="/catalogs/clientes" component={ClientesPage} />
         <Route path="/catalogs/etapas-venta" component={EtapasVentaPage} />
         <Route path="/catalogs/productos" component={ProductosPage} />

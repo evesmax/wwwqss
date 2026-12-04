@@ -14,6 +14,8 @@ import { hashPassword, verifyPassword, getUserPermissions, getUserRoles, seedAdm
 import { registerChatRoutes } from "./replit_integrations/chat";
 import { generateContentStreamTracked } from "./aiUsage";
 import { registerCatalogRoutes } from "./catalogRoutes";
+import { registerPropuestaRoutes } from "./propuestas/adminRoutes";
+import { registerPropuestaPublicRoutes } from "./propuestas/publicRoutes";
 import { registerPipelineRoutes } from "./pipelineRoutes";
 import { registerSalesAgentRoutes } from "./salesAgentRoutes";
 import { registerDeskRoutes } from "./serviceDesk/routes";
@@ -108,6 +110,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerChatRoutes(app);
   registerCatalogRoutes(app, requireAuth);
   registerPipelineRoutes(app, requireAuth);
+  registerPropuestaRoutes(app, requireAuth);
+  registerPropuestaPublicRoutes(app);
   registerSalesAgentRoutes(app);
   if (process.env.SD_ENABLED === "true") { registerDeskRoutes(app, requireAuth); registerPortalRoutes(app); }
 
