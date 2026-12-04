@@ -44,6 +44,7 @@ shared/
 - `/productos/qnexus-app` - QNexusApp product page (POS & retail management)
 - `/productos/holakura` - HolaKura product page
 - `/productos/auranuba` - Auranuba product page
+- `/p/:token` - Propuesta compartida (HTML o PDF) del CRM; link público sin sesión
 - `/qfood` - Q Food Control page
 - `/qinventia` - Q Inventia Control page
 - `/qprofessional` - Q Professional Services page
@@ -54,6 +55,7 @@ shared/
 - `/admin/users` - Users CRUD
 - `/admin/catalogs/tipos-negocio` - Tipos de Negocio catalog
 - `/admin/catalogs/clientes` - Clientes catalog (with metadata key-value)
+- `/admin/catalogs/clientes/:id` - Ficha del cliente con sus propuestas por oportunidad
 - `/admin/catalogs/etapas-venta` - Etapas de Venta catalog
 - `/admin/catalogs/productos` - Productos catalog (multi tipos de negocio)
 - `/admin/catalogs/kpis` - KPIs catalog
@@ -80,6 +82,9 @@ shared/
 - `GET/POST/DELETE /api/pipeline/oportunidades/:id/cotizaciones` - Quotes per opportunity
 - `GET/POST /api/pipeline/oportunidades/:id/actividades` - Activity timeline per opportunity
 - `GET /api/pipeline/kpi-tracking` - KPI tracking dashboard (cumplimiento, cruce con oportunidades)
+- `GET/POST /api/pipeline/oportunidades/:id/propuestas` - Propuestas de la oportunidad
+- `GET /api/catalog/clientes/:id/propuestas` - Propuestas del cliente
+- `POST /api/propuestas/:id/versiones`, `PATCH/DELETE /api/propuestas/:id`, `PATCH /api/propuestas/versiones/:id`
 - `GET /api/pipeline/stats` - Pipeline KPI stats (value, active count, win rate, at-risk)
 
 ## Database Tables

@@ -167,6 +167,12 @@ cualquiera de estos proyectos de tráfico bajo.
 
 ---
 
+> **wwwqss:** definir `PUBLIC_BASE_URL=https://qsoftwaresolutions.com`
+> (`--update-env-vars`) para que los links de propuestas del CRM usen el dominio
+> público aunque el admin se abra desde la URL `run.app`.
+
+---
+
 ## Paso 7 — Dominio y DNS
 
 > **CRÍTICO:** antes de cambiar cualquier registro, `gcloud dns record-sets list
