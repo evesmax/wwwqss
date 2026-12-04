@@ -796,3 +796,29 @@ export const sdProjectCuts = pgTable("sd_project_cuts", {
   sendLog: jsonb("send_log").notNull().default([]),
   createdAt: ts("created_at"),
 }, (t) => ({ uq: unique("sd_project_cuts_date").on(t.projectId, t.cutDate) }));
+
+// ───────── Propuestas del CRM (link público /p/:token) ─────────
+export const propuestas = pgTable("propuestas", {
+  id: serial("id").primaryKey(),
+  oportunidadId: integer("oportunidad_id").notNull().references(() => oportunidades.id, { onDelete: "cascade" }),
+  titulo: text("titulo").notNull(),
+  token: text("token").notNull().unique(),
+  activa: boolean("activa").notNull().default(true),
+  creadaPor: integer("creada_por").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const propuestaVersiones = pgTable("propuesta_versiones", {
+  id: serial("id").primaryKey(),
+  propuestaId: integer("propuesta_id").notNull().references(() => propuestas.id, { onDelete: "cascade" }),
+  numero: integer("numero").notNull(),
+  token: text("token").notNull().unique(),
+  filename: text("filename").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  nota: text("nota").notNull().default(""),
+  retirada: boolean("retirada").notNull().default(false),
+  creadaPor: integer("creada_por").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({ numeroUnico: unique("propuesta_versiones_numero").on(t.propuestaId, t.numero) }));

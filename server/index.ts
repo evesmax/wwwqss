@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { ensureIndexes } from "./dbIndexes";
 import { ensureAiUsageSchema } from "./aiUsage";
+import { ensurePropuestasSchema } from "./propuestas/migrate";
 import { ensureServiceDeskSchema } from "./serviceDesk/migrate";
 
 const app = express();
@@ -33,6 +34,7 @@ app.use((req, res, next) => {
 (async () => {
   await ensureServiceDeskSchema().catch(e => { console.error("Service desk schema error:", e.message); throw e; });
   await ensureAiUsageSchema().catch(e => console.error("ai_usage schema warning:", e.message));
+  await ensurePropuestasSchema().catch(e => console.error("Propuestas schema error:", e.message));
   await ensureIndexes().catch(e => console.error("Index creation warning:", e.message));
   const server = await registerRoutes(app);
 
