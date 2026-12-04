@@ -157,6 +157,82 @@ test("queda en auditoría", { skip: !run }, async () => {
   for (const a of ["propuesta.crear", "propuesta.version", "propuesta.editar", "propuesta.retirar", "propuesta.restaurar", "propuesta.eliminar"]) assert.ok(acciones.has(a), a);
 });
 
+// ───────── Vista pública (sin cookie) ─────────
+async function ver(url: string) {
+  const r = await fetch(base + url);
+  return { status: r.status, h: r.headers, body: Buffer.from(await r.arrayBuffer()) };
+}
+const noDisponible = async (url: string) => {
+  const r = await ver(url);
+  assert.equal(r.status, 404, url);
+  assert.ok(r.body.toString().includes("Este documento no está disponible"), url);
+  assert.equal(r.h.get("x-robots-tag"), "noindex, nofollow");
+  assert.equal(r.h.get("cache-control"), "no-store");
+};
+const nueva = async (filename = "a.html", data = V1) => (await crear("Pública", filename, data)).body as PropuestaDto;
+
+test("link fijo entrega la vigente y link de versión solo la suya", { skip: !run }, async () => {
+  const p = await nueva();
+  const p2 = (await subir(p.id, "b.pdf", V2)).body as PropuestaDto;
+  assert.deepEqual((await ver(p2.url)).body, V2);
+  assert.deepEqual((await ver(p2.versiones[0].url)).body, V2);
+  assert.deepEqual((await ver(p2.versiones[1].url)).body, V1);
+});
+
+test("html sale aislado", { skip: !run }, async () => {
+  const r = await ver((await nueva()).url);
+  assert.equal(r.status, 200);
+  assert.equal(r.h.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(r.h.get("content-security-policy"), "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads");
+  assert.equal(r.h.get("x-robots-tag"), "noindex, nofollow");
+  assert.equal(r.h.get("referrer-policy"), "no-referrer");
+  assert.equal(r.h.get("x-content-type-options"), "nosniff");
+  assert.equal(r.h.get("cache-control"), "no-store");
+  assert.equal(r.h.get("set-cookie"), null);
+});
+
+test("pdf sale inline sin sandbox", { skip: !run }, async () => {
+  const r = await ver((await nueva("doc.pdf", V2)).url);
+  assert.equal(r.h.get("content-type"), "application/pdf");
+  assert.equal(r.h.get("content-security-policy"), null);
+  assert.match(r.h.get("content-disposition")!, /^inline; filename="doc\.pdf"/);
+});
+
+test("desactivar apaga todos los links y reactivar los regresa", { skip: !run }, async () => {
+  const p = await nueva();
+  const urls = [p.url, p.versiones[0].url];
+  await api("PATCH", `/api/propuestas/${p.id}`, { activa: false });
+  for (const u of urls) await noDisponible(u);
+  await api("PATCH", `/api/propuestas/${p.id}`, { activa: true });
+  for (const u of urls) assert.equal((await ver(u)).status, 200);
+});
+
+test("retirar apaga su link; con todas retiradas el fijo da 404", { skip: !run }, async () => {
+  const p = (await subir((await nueva()).id, "b.pdf", V2)).body as PropuestaDto;
+  const [v2, v1] = p.versiones;
+  await api("PATCH", `/api/propuestas/versiones/${v2.id}`, { retirada: true });
+  await noDisponible(v2.url);
+  assert.deepEqual((await ver(p.url)).body, V1);
+  await api("PATCH", `/api/propuestas/versiones/${v1.id}`, { retirada: true });
+  await noDisponible(p.url);
+});
+
+test("nombre con acentos, comillas y emoji", { skip: !run }, async () => {
+  const r = await ver((await nueva("Propuesta “año” 🚀 (final)'.pdf", V2)).url);
+  assert.equal(r.status, 200);
+  assert.match(r.h.get("content-disposition")!, /filename\*=UTF-8''Propuesta%20%E2%80%9Ca%C3%B1o/);
+});
+
+test("latin1 no fuerza utf-8", { skip: !run }, async () => {
+  const r = await ver((await nueva("l.html", Buffer.from("<p>año</p>", "latin1"))).url);
+  assert.equal(r.h.get("content-type"), "text/html");
+});
+
+test("links mal formados dan la 404 simple", { skip: !run }, async () => {
+  const p = await nueva();
+  for (const u of ["/p", "/p/", "/p/abc", `${p.url}/v/2`, "/p/%00", "/p/%E0%A4%A", `/p/${"A".repeat(32)}`]) await noDisponible(u);
+});
+
 test("eliminar oportunidad borra sus propuestas", { skip: !run }, async () => {
   assert.equal((await api("DELETE", `/api/pipeline/oportunidades/${ids.op}`)).status, 204);
   assert.equal((await api("PATCH", `/api/propuestas/${prop.id}`, { activa: true })).status, 404);
