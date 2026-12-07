@@ -11,7 +11,6 @@ import QRCode from "qrcode";
 import { users, roles, permissions, rolePermissions, userRoles } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { hashPassword, verifyPassword, getUserPermissions, getUserRoles, seedAdminUser, publicUser } from "./auth";
-import { registerChatRoutes } from "./replit_integrations/chat";
 import { generateContentStreamTracked } from "./aiUsage";
 import { registerCatalogRoutes } from "./catalogRoutes";
 import { registerPropuestaRoutes } from "./propuestas/adminRoutes";
@@ -107,7 +106,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   await seedAdminUser();
 
-  registerChatRoutes(app);
+  // SFG SEC-01: el chat genérico de Gemini (/api/conversations*) no tiene uso en el cliente y estaba
+  // abierto sin autenticación (gasto ilimitado de Gemini); ya no se registra.
   registerCatalogRoutes(app, requireAuth);
   registerPipelineRoutes(app, requireAuth);
   registerPropuestaRoutes(app, requireAuth);
