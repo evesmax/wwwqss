@@ -43,7 +43,7 @@ function UploadForm({ nueva, busy, error, onSubmit, onCancel, onError }: {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (nueva && !titulo.trim()) return onError("El título es obligatorio");
-    if (!file) return onError("Elige un archivo HTML o PDF");
+    if (!file) return onError("Elige un archivo HTML, PDF o ZIP");
     if (file.size > MAX_PROPUESTA_BYTES) return onError("El archivo excede 10 MB");
     onSubmit(titulo.trim(), file, nota.trim());
   };
@@ -55,12 +55,12 @@ function UploadForm({ nueva, busy, error, onSubmit, onCancel, onError }: {
         </label>
       )}
       <label className="block text-[11px] text-gray-600">Archivo
-        <input className="block w-full text-xs" type="file" accept=".html,.htm,.pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input className="block w-full text-xs" type="file" accept=".html,.htm,.pdf,.zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>
       <label className="block text-[11px] text-gray-600">Nota interna (opcional)
         <input className={input} value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} />
       </label>
-      <p className="text-[11px] text-gray-500">HTML o PDF en un solo archivo, máximo 10 MB.{!nueva && " La versión nueva queda vigente al subirla."}</p>
+      <p className="text-[11px] text-gray-500">HTML, PDF o ZIP (con index.html y sus imágenes/recursos), máximo 10 MB.{!nueva && " La versión nueva queda vigente al subirla."}</p>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={busy}>{busy ? "Subiendo…" : "Subir"}</button>

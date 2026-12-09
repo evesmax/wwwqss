@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db";
 import { propuestas, propuestaVersiones } from "@shared/schema";
 import { htmlContentType, isToken } from "./rules";
+import { entryContentType, indexZip, readEntry } from "./zip";
 
 // Sin allow-same-origin: el HTML subido queda en un origen opaco, sin cookies ni
 // acceso a la sesión del admin. Sin allow-forms: no puede enviar formularios.
@@ -37,6 +38,23 @@ function send(res: Response, status: number, type: string, body: Buffer | string
   res.end(body);
 }
 
+export function sirveZip(req: Request, res: Response, token: string, resto: string[], data: Buffer) {
+  // Con la barra final las rutas relativas del HTML (logo.png) caen dentro de /p/<código>/.
+  if (!resto.length) return res.redirect(302, `${req.baseUrl}/${token}/${req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : ""}`);
+  const z = indexZip(data);
+  let path: string;
+  try { path = decodeURIComponent(resto.join("/")); } catch { path = "\0"; }
+  if (path === "") path = "index.html";
+  const real = z.ok ? z.index.files.get(path) : undefined;
+  const body = real ? readEntry(data, real) : null;
+  if (!body) return send(res, 404, "text/html; charset=utf-8", NO_DISPONIBLE);
+  const type = entryContentType(path);
+  // HTML y SVG pueden traer scripts: mismo aislamiento que el documento principal.
+  if (type === "text/html" || type === "image/svg+xml") res.setHeader("Content-Security-Policy", SANDBOX);
+  res.setHeader("Access-Control-Allow-Origin", "*"); // el sandbox tiene origen opaco; sin esto fallan fuentes y fetch de recursos propios
+  send(res, 200, type === "text/html" ? htmlContentType(body) : type, body);
+}
+
 export function registerPropuestaPublicRoutes(app: Express): void {
   // app.use y no app.get("/p/:token"): así un %XX mal formado no revienta al decodificar el parámetro.
   app.use("/p", async (req: Request, res: Response, next) => {
@@ -46,10 +64,12 @@ export function registerPropuestaPublicRoutes(app: Express): void {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "no-store");
     try {
-      const token = req.path.slice(1);
+      const [, token = "", ...resto] = req.path.split("/");
       const doc = isToken(token) ? await buscar(token) : null;
       if (!doc) return send(res, 404, "text/html; charset=utf-8", NO_DISPONIBLE);
       const data = Buffer.from(doc.data);
+      if (doc.mime === "application/zip") return sirveZip(req, res, token, resto, data);
+      if (resto.length) return send(res, 404, "text/html; charset=utf-8", NO_DISPONIBLE);
       const html = doc.mime === "text/html";
       if (html) res.setHeader("Content-Security-Policy", SANDBOX);
       res.setHeader("Content-Disposition", disposition(doc.filename));
