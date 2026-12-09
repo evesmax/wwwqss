@@ -233,6 +233,29 @@ test("links mal formados dan la 404 simple", { skip: !run }, async () => {
   for (const u of ["/p", "/p/", "/p/abc", `${p.url}/v/2`, "/p/%00", "/p/%E0%A4%A", `/p/${"A".repeat(32)}`]) await noDisponible(u);
 });
 
+test("zip: redirige a la barra final y sirve index y recursos con su tipo", { skip: !run }, async () => {
+  const { zipSync, strToU8 } = await import("fflate");
+  const zip = Buffer.from(zipSync({ "Prop/index.html": strToU8('<img src="logo.png">'), "Prop/logo.png": new Uint8Array([137, 80, 78, 71]), "Prop/img.svg": strToU8("<svg/>") }));
+  const p = await nueva("Prop.zip", zip);
+  assert.equal(p.versiones[0].mime, "application/zip");
+  const red = await fetch(base + p.url, { redirect: "manual" });
+  assert.equal(red.status, 302);
+  assert.ok(red.headers.get("location")!.endsWith(`/p/${p.url.split("/p/")[1]}/`));
+  const idx = await ver(p.url + "/");
+  assert.equal(idx.status, 200);
+  assert.ok(idx.h.get("content-type")!.startsWith("text/html"));
+  assert.ok(idx.h.get("content-security-policy")!.startsWith("sandbox"));
+  const img = await ver(p.url + "/logo.png");
+  assert.equal(img.status, 200);
+  assert.equal(img.h.get("content-type"), "image/png");
+  assert.equal(img.h.get("access-control-allow-origin"), "*");
+  assert.deepEqual([...img.body], [137, 80, 78, 71]);
+  assert.ok((await ver(p.url + "/img.svg")).h.get("content-security-policy")!.startsWith("sandbox"));
+  // El link de versión da lo mismo; rutas inexistentes o fuera del zip, 404.
+  assert.equal((await ver(p.versiones[0].url + "/logo.png")).status, 200);
+  for (const u of ["/nada.png", "/../x", "/%2e%2e/x", "/%E0%A4%A", "/Prop/logo.png"]) await noDisponible(p.url + u);
+});
+
 test("eliminar oportunidad borra sus propuestas", { skip: !run }, async () => {
   assert.equal((await api("DELETE", `/api/pipeline/oportunidades/${ids.op}`)).status, 204);
   assert.equal((await api("PATCH", `/api/propuestas/${prop.id}`, { activa: true })).status, 404);

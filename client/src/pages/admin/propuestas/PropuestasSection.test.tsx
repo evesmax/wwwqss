@@ -95,10 +95,10 @@ describe("PropuestasSection", () => {
 
   it("muestra el error del servidor", async () => {
     const user = await setup();
-    fetchMock.mockImplementation(() => res({ message: "Solo se permiten archivos HTML o PDF" }, 400));
+    fetchMock.mockImplementation(() => res({ message: "Solo se permiten archivos HTML, PDF o ZIP" }, 400));
     await llenarNueva(user, new File(["x"], "a.zip"));
     await user.click(screen.getByRole("button", { name: "Subir" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Solo se permiten archivos HTML o PDF");
+    expect((await screen.findByRole("alert")).textContent).toBe("Solo se permiten archivos HTML, PDF o ZIP");
   });
 
   it("el error al subir una versión aparece junto a su formulario", async () => {
