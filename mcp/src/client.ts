@@ -17,4 +17,13 @@ export class Api {
     if (!r.ok) throw new Error(`QSS ${r.status}`);
     return { mime: r.headers.get("content-type") ?? "application/octet-stream", data: Buffer.from(await r.arrayBuffer()) };
   }
+  /** Sube bytes crudos. Devuelve el estatus y el JSON también en 409 (el llamador decide); otros errores lanzan. */
+  async upload(p: string, query: Record<string, string>, data: Buffer): Promise<{ status: number; body: any }> {
+    const r = await fetch(`${this.url}/api/v1/agent${p}?${new URLSearchParams(query)}`, {
+      method: "POST", headers: { Authorization: `Bearer ${this.key}`, "Content-Type": "application/octet-stream" }, body: new Uint8Array(data),
+    });
+    let body: any = null; try { body = await r.json(); } catch { /* sin cuerpo */ }
+    if (!r.ok && r.status !== 409) throw new Error(`QSS ${r.status}: ${body?.message ?? r.statusText}`);
+    return { status: r.status, body };
+  }
 }

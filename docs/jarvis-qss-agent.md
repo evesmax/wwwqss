@@ -7,6 +7,7 @@ Permisos por llave en `sd_agent_keys.permissions` y bandera `all_products`:
 |---|---|
 | `transition_terminal` | pasar a `closed`, `rejected`, `cancelled`, `duplicate` |
 | `release` | pasar a `resolved` / `released` (lo que hace `release_ticket`) |
+| `propuestas` | subir propuestas del CRM con el MCP (`buscar_oportunidad`, `subir_propuesta`): HTML, PDF, ZIP o carpeta. Crea la propuesta si la oportunidad no tiene; si ya tiene, el servidor responde 409 y solo agrega versión con `propuesta_id` + `reemplazar=1` (el MCP lo pide con `confirmado_por_usuario`). No borra ni retira. Se asigna en la pantalla de llaves; las llaves existentes no lo tienen |
 | `create_ticket` | `create_ticket` (solo producto `PLATAFORMAQSS`, origen `transversal` o `negocio`, máx. 20/hora) |
 
 - `jarvis-qss` nace con `all_products=true` y `permissions=["create_ticket"]`: ve todos los productos activos (también los futuros), comenta, clasifica, registra tiempo/esfuerzo, pide información y mueve entre estados no terminales. No cierra, rechaza, cancela, marca duplicado ni libera.

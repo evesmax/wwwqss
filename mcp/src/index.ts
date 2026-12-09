@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { Api } from "./client.js";
 import { detectProduct, loadEnv, loadPrices, parseTicketRef } from "./config.js";
+import { prepararArchivo } from "./propuesta.js";
 import { ensureMark, estimateCost, getMark, readTranscriptLines, sumUsage } from "./effort.js";
 
 const env = loadEnv();
@@ -18,7 +19,7 @@ const PLAYBOOK = `FLUJO QSS PARA ATENDER TICKETS (obligatorio, igual para todos 
 7. LIBERAR: SOLO con release_ticket. Exige: qué se hizo, qué quedó resuelto y CÓMO debe probarlo el cliente (pasos). Antes de enviarlo MUESTRA al usuario el texto exacto y dile "lo voy a marcar como resuelto y le mandaré esto al cliente"; espera su visto bueno. Solo si el usuario te instruyó expresamente que lo hagas sin pedirle visto bueno, llama con confirmed_by_user=true directamente. P0/P1 exigen RCA.
 8. closed, rejected, cancelled y duplicate SIEMPRE requieren aprobación del usuario. El cliente cierra el ticket al confirmar.
 Nunca imprimas la llave del agente.`;
-const server = new McpServer({ name: "qss-desk", version: "1.1.0" }, { instructions: PLAYBOOK });
+const server = new McpServer({ name: "qss-desk", version: "1.2.0" }, { instructions: PLAYBOOK });
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: (e as Error).message }] });
 const run = (fn: () => Promise<ReturnType<typeof text> | { content: any[] }>) => fn().catch(fail);
@@ -191,6 +192,40 @@ server.tool("release_ticket", "Libera un ticket: publica al cliente qué se hizo
   if (a.minutes) { await api.call("POST", `/tickets/${r}/time`, { minutes: a.minutes, workDate: new Date().toLocaleDateString("sv-SE", { timeZone: "America/Mexico_City" }), note: "Liberación" }); notes.push(`${a.minutes} min registrados`); } else notes.push("sin tiempo registrado (usa log_time)");
   notes.push("recuerda log_effort");
   return text(`Liberado: ${t.key ?? a.ticket} → ${t.status}. Texto enviado al cliente. ${notes.join("; ")}.`);
+}));
+
+server.tool("buscar_oportunidad", "Busca oportunidades del CRM por código, nombre o cliente y muestra sus propuestas actuales (con link). Requiere una llave con el permiso `propuestas`.", {
+  texto: z.string().min(2).max(100).describe("Código (ej. OP-0012), parte del nombre de la oportunidad o del cliente"),
+}, (a) => run(async () => {
+  const rows = await api.call<any[]>("GET", `/oportunidades?${new URLSearchParams({ q: a.texto })}`);
+  if (!rows.length) return text("Sin coincidencias.");
+  return text(rows.map((o) => `${o.codigo} — ${o.nombre} (${o.cliente ?? "sin cliente"}, ${o.estado})\n` + (o.propuestas.length
+    ? o.propuestas.map((p: any) => `  • [id ${p.id}] ${p.titulo}${p.activa ? "" : " (desactivada)"} · ${p.versiones} versión(es), vigente v${p.vigente?.numero ?? "-"} · ${p.url}`).join("\n")
+    : "  (sin propuestas)")).join("\n"));
+}));
+
+server.tool("subir_propuesta", "Sube una propuesta a una oportunidad del CRM y devuelve el link público para el cliente. Acepta un .html, .pdf, .zip (HTML + imágenes/recursos, máx. 10 MB), una CARPETA con index.html (la comprime sola) o HTML pegado. Si la oportunidad no tiene propuestas, la crea. Si YA tiene, no sustituye nada: te lista las existentes y debes preguntar al usuario si agrega una versión nueva a una de ellas o crea otra opción; solo entonces vuelve a llamar. Requiere el permiso `propuestas`.", {
+  oportunidad: z.string().min(1).max(60).describe("Código de la oportunidad (ej. OP-0012) o su id; si no lo sabes, usa buscar_oportunidad"),
+  archivo: z.string().optional().describe("Ruta local a .html/.pdf/.zip o a una carpeta con index.html"),
+  html: z.string().optional().describe("HTML completo como texto (alternativa a `archivo`)"),
+  titulo: z.string().max(150).optional().describe("Título de la propuesta (por omisión, el nombre del archivo). Obligatorio al crear otra opción"),
+  nota: z.string().max(500).optional().describe("Nota interna de la versión"),
+  propuesta_id: z.number().int().positive().optional().describe("Propuesta existente a la que se agrega una versión nueva (queda vigente)"),
+  confirmado_por_usuario: z.boolean().optional().describe("true SOLO si el usuario aprobó explícitamente agregar una versión nueva a `propuesta_id` en esta conversación"),
+  nueva_opcion: z.boolean().optional().describe("true para crear otra propuesta (opción) en una oportunidad que ya tiene; no reemplaza nada"),
+}, (a) => run(async () => {
+  const f = prepararArchivo({ archivo: a.archivo, html: a.html, nombre: a.titulo });
+  if (a.nueva_opcion && !a.titulo) throw new Error("Para crear otra opción indica `titulo`.");
+  const q: Record<string, string> = { filename: f.filename, ...(a.titulo ? { titulo: a.titulo } : {}), ...(a.nota ? { nota: a.nota } : {}) };
+  if (a.nueva_opcion) q.nueva = "1";
+  if (a.propuesta_id) { q.propuesta_id = String(a.propuesta_id); if (a.confirmado_por_usuario) q.reemplazar = "1"; }
+  const r = await api.upload(`/oportunidades/${encodeURIComponent(a.oportunidad.trim())}/propuestas`, q, f.data);
+  if (r.status === 409) {
+    const list = r.body.propuestas.map((p: any) => `  • [id ${p.id}] ${p.titulo} · ${p.versiones} versión(es), vigente v${p.vigente?.numero ?? "-"} (${p.vigente?.filename ?? ""}) · ${p.url}`).join("\n");
+    return text(`NO SE SUBIÓ NADA. ${r.body.oportunidad.codigo} — ${r.body.oportunidad.nombre} ya tiene propuestas:\n${list}\n\nPregunta al usuario qué prefiere:\n1) Agregar una versión nueva a una existente (queda vigente; las anteriores se conservan): vuelve a llamar con propuesta_id y confirmado_por_usuario=true.\n2) Crear otra opción sin tocar las existentes: vuelve a llamar con nueva_opcion=true y un titulo.`);
+  }
+  const b = r.body;
+  return text(`${b.accion === "creada" ? "Propuesta creada" : `Versión ${b.numero} agregada y vigente`} en ${b.oportunidad.codigo} — ${b.oportunidad.nombre}.\nTítulo: ${b.propuesta.titulo}\nArchivo: ${b.version.filename} (${(b.version.size / 1024).toFixed(0)} KB)\nLink fijo (siempre la versión vigente): ${b.propuesta.url}\nLink de esta versión: ${b.version.url}`);
 }));
 
 await server.connect(new StdioServerTransport());

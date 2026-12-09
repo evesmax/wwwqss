@@ -29,3 +29,7 @@ test("visibleProductIds: all_products = todos los activos; si no, la lista explÃ
   assert.deepEqual(visibleProductIds({ allProducts: true, productIds: [1] }, [1, 2, 3]), [1, 2, 3]);
   assert.deepEqual(visibleProductIds({ allProducts: false, productIds: [1, "x", 2] }, [1, 2, 3]), [1, 2]);
 });
+
+test("normalizePermissions reconoce propuestas y descarta lo desconocido", () => {
+  assert.deepEqual(normalizePermissions(["propuestas", "root"]), ["propuestas"]);
+});
