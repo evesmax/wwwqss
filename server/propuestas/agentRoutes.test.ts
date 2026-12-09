@@ -97,3 +97,23 @@ test("auditoría: queda el agente en el registro y el 409 en la llave", { skip: 
   const rows = await db.select().from(s.sdAuditLog).where(eq(s.sdAuditLog.entity, "propuesta"));
   assert.ok(rows.some((r: any) => r.action === "propuesta.version" && r.detail?.agente === "sube"));
 });
+
+test("enlace firmado: sube un zip una sola vez; otra llave o llave revocada no sirve", { skip: !run }, async () => {
+  const { signUpload } = await import("./uploadToken");
+  const { zipSync, strToU8 } = await import("fflate");
+  const zip = Buffer.from(zipSync({ "index.html": strToU8("<img src=a.png>"), "a.png": new Uint8Array([1, 2, 3]) }));
+  const [k] = await db.select().from(s.sdAgentKeys).where(eq(s.sdAgentKeys.id, T.keys[0]));
+  const sub = (tok: string, d: Buffer) => fetch(`${base}/api/v1/agent-upload/${tok}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Uint8Array(d) });
+  const claims = { k: k.keyId, ref: T.opB.toString(), filename: "Paquete.zip", titulo: "Paquete", nota: "", pid: "", rep: false, nueva: false };
+  const t = signUpload(claims, k.secretHash);
+  const ok = await sub(t, zip);
+  assert.equal(ok.status, 201); assert.equal((await ok.json()).propuesta.titulo, "Paquete");
+  assert.equal((await sub(t, zip)).status, 401); // un solo uso
+  assert.equal((await sub(signUpload(claims, "f".repeat(64)), zip)).status, 401); // firma de otra llave
+  assert.equal((await sub("basura", zip)).status, 401);
+  const malo = await sub(signUpload({ ...claims, titulo: "X", nueva: true }, k.secretHash), Buffer.from("PK nada"));
+  assert.equal(malo.status, 400); // zip corrupto
+  await db.update(s.sdAgentKeys).set({ active: false }).where(eq(s.sdAgentKeys.id, k.id));
+  assert.equal((await sub(signUpload({ ...claims, nueva: true }, k.secretHash), zip)).status, 401); // revocada
+  await db.update(s.sdAgentKeys).set({ active: true }).where(eq(s.sdAgentKeys.id, k.id));
+});
