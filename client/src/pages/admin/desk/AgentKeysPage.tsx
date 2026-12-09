@@ -11,6 +11,7 @@ export const PERMISSIONS: { id: string; label: string; help: string; sensitive: 
   { id: "release", label: "release", sensitive: true, help: "Puede marcar un ticket como resuelto y enviar al cliente los pasos de prueba." },
   { id: "transition_terminal", label: "transition_terminal", sensitive: true, help: "Puede cerrar, rechazar o cancelar tickets (y marcarlos como duplicados)." },
   { id: "create_ticket", label: "create_ticket", sensitive: false, help: "Puede crear tickets (solo en PLATAFORMAQSS, origen transversal o negocio, con tope por hora)." },
+  { id: "propuestas", label: "propuestas", sensitive: true, help: "Puede subir propuestas (HTML, PDF o ZIP) a una oportunidad del CRM y generar su link público. No puede borrar ni retirar." },
 ];
 const SENSITIVE = PERMISSIONS.filter((p) => p.sensitive).map((p) => p.id);
 

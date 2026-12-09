@@ -1,5 +1,5 @@
 // Pure rules (no I/O) for what an agent key may do. Enforced on the SERVER; the MCP client only mirrors them for UX.
-export const AGENT_PERMISSIONS = ["transition_terminal", "release", "create_ticket"] as const;
+export const AGENT_PERMISSIONS = ["transition_terminal", "release", "create_ticket", "propuestas"] as const;
 export type AgentPermission = (typeof AGENT_PERMISSIONS)[number];
 
 /** Statuses only a key with `transition_terminal` may set. */

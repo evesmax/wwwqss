@@ -7,7 +7,7 @@ import type { ClientePropuestasDto, PropuestaDto } from "@shared/propuestas";
 import { writeAudit } from "../serviceDesk/audit";
 import { MSG_TOO_BIG, newToken, publicUrl, validatePropuestaFile, versionVigente } from "./rules";
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 const notFound = () => new HttpError(404, "No encontrado");
@@ -22,40 +22,40 @@ function wrap(fn: (req: Request, res: Response) => Promise<unknown>): RequestHan
   };
 }
 
-const parseRaw = express.raw({ type: () => true, limit: "11mb" });
-const fileBody: RequestHandler = (req, res, next) =>
+export const parseRaw = express.raw({ type: () => true, limit: "11mb" });
+export const fileBody: RequestHandler = (req, res, next) =>
   parseRaw(req, res, (err: any) => {
     if (!err) return next();
     if (err.type === "entity.too.large") return res.status(413).json({ message: MSG_TOO_BIG });
     res.status(400).json({ message: "No se pudo leer el archivo" });
   });
 
-function parseId(raw: string): number {
+export function parseId(raw: string): number {
   const n = Number(raw);
   if (!/^\d+$/.test(raw) || n < 1 || n > 2147483647) throw notFound();
   return n;
 }
 
-const titulo = z.string().trim().min(1, "El título es obligatorio").max(150, "El título admite máximo 150 caracteres");
+export const titulo = z.string().trim().min(1, "El título es obligatorio").max(150, "El título admite máximo 150 caracteres");
 const nota = z.string().trim().max(500, "La nota admite máximo 500 caracteres").default("");
 const patchSchema = z.object({ titulo: titulo.optional(), activa: z.boolean().optional() }).strict()
   .refine((v) => v.titulo !== undefined || v.activa !== undefined, "Nada que cambiar");
 const retiroSchema = z.object({ retirada: z.boolean() }).strict();
 
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, value: unknown): T {
+export function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, value: unknown): T {
   const r = schema.safeParse(value);
   if (!r.success) throw new HttpError(400, r.error.issues[0]?.message ?? "Datos inválidos");
   return r.data;
 }
 
-function readFile(req: Request) {
+export function readFile(req: Request) {
   const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const v = validatePropuestaFile(String(req.query.filename ?? ""), data);
   if (!v.ok) throw new HttpError(v.status, v.error);
   return { filename: v.filename, mime: v.mime, size: data.length, data, nota: parse(nota, req.query.nota) };
 }
 
-async function listar(oportunidadIds: number[]): Promise<PropuestaDto[]> {
+export async function listar(oportunidadIds: number[]): Promise<PropuestaDto[]> {
   if (!oportunidadIds.length) return [];
   const rows = await db.select().from(propuestas).where(inArray(propuestas.oportunidadId, oportunidadIds)).orderBy(desc(propuestas.id));
   if (!rows.length) return [];
@@ -76,11 +76,36 @@ async function listar(oportunidadIds: number[]): Promise<PropuestaDto[]> {
   });
 }
 
-async function una(id: number): Promise<PropuestaDto> {
+export async function una(id: number): Promise<PropuestaDto> {
   const [p] = await db.select({ op: propuestas.oportunidadId }).from(propuestas).where(eq(propuestas.id, id));
   const dto = p && (await listar([p.op])).find((x) => x.id === id);
   if (!dto) throw notFound();
   return dto;
+}
+
+export type Autor = { userId: number | null; agent?: string };
+type Archivo = ReturnType<typeof readFile>;
+const detalleAutor = (a: Autor) => (a.agent ? { agente: a.agent } : {});
+
+export async function crearPropuesta(oportunidadId: number, t: string, file: Archivo, autor: Autor): Promise<number> {
+  return db.transaction(async (tx) => {
+    const [p] = await tx.insert(propuestas).values({ oportunidadId, titulo: t, token: newToken(), creadaPor: autor.userId }).returning({ id: propuestas.id });
+    await tx.insert(propuestaVersiones).values({ ...file, propuestaId: p.id, numero: 1, token: newToken(), creadaPor: autor.userId });
+    await writeAudit({ actorUserId: autor.userId, action: "propuesta.crear", entity: "propuesta", entityId: String(p.id), detail: { oportunidadId, filename: file.filename, ...detalleAutor(autor) } }, tx as any);
+    return p.id;
+  });
+}
+
+export async function agregarVersion(id: number, file: Archivo, autor: Autor): Promise<number> {
+  return db.transaction(async (tx) => {
+    // El bloqueo serializa subidas simultáneas para que no repitan número.
+    const [p] = await tx.select({ id: propuestas.id }).from(propuestas).where(eq(propuestas.id, id)).for("update");
+    if (!p) throw notFound();
+    const [{ max }] = await tx.select({ max: sql<number>`COALESCE(MAX(${propuestaVersiones.numero}), 0)::int` }).from(propuestaVersiones).where(eq(propuestaVersiones.propuestaId, id));
+    await tx.insert(propuestaVersiones).values({ ...file, propuestaId: id, numero: max + 1, token: newToken(), creadaPor: autor.userId });
+    await writeAudit({ actorUserId: autor.userId, action: "propuesta.version", entity: "propuesta", entityId: String(id), detail: { numero: max + 1, filename: file.filename, ...detalleAutor(autor) } }, tx as any);
+    return max + 1;
+  });
 }
 
 export function registerPropuestaRoutes(app: Express, requireAuth: any) {
@@ -108,26 +133,14 @@ export function registerPropuestaRoutes(app: Express, requireAuth: any) {
     const file = readFile(req);
     const [op] = await db.select({ id: oportunidades.id }).from(oportunidades).where(eq(oportunidades.id, oportunidadId));
     if (!op) throw notFound();
-    const id = await db.transaction(async (tx) => {
-      const [p] = await tx.insert(propuestas).values({ oportunidadId, titulo: t, token: newToken(), creadaPor: actor(req) }).returning({ id: propuestas.id });
-      await tx.insert(propuestaVersiones).values({ ...file, propuestaId: p.id, numero: 1, token: newToken(), creadaPor: actor(req) });
-      await writeAudit({ actorUserId: actor(req), action: "propuesta.crear", entity: "propuesta", entityId: String(p.id), detail: { oportunidadId, filename: file.filename } }, tx as any);
-      return p.id;
-    });
+    const id = await crearPropuesta(oportunidadId, t, file, { userId: actor(req) });
     res.status(201).json(await una(id));
   }));
 
   app.post("/api/propuestas/:id/versiones", requireAuth, fileBody, wrap(async (req, res) => {
     const id = parseId(req.params.id);
     const file = readFile(req);
-    await db.transaction(async (tx) => {
-      // El bloqueo serializa subidas simultáneas para que no repitan número.
-      const [p] = await tx.select({ id: propuestas.id }).from(propuestas).where(eq(propuestas.id, id)).for("update");
-      if (!p) throw notFound();
-      const [{ max }] = await tx.select({ max: sql<number>`COALESCE(MAX(${propuestaVersiones.numero}), 0)::int` }).from(propuestaVersiones).where(eq(propuestaVersiones.propuestaId, id));
-      await tx.insert(propuestaVersiones).values({ ...file, propuestaId: id, numero: max + 1, token: newToken(), creadaPor: actor(req) });
-      await writeAudit({ actorUserId: actor(req), action: "propuesta.version", entity: "propuesta", entityId: String(id), detail: { numero: max + 1, filename: file.filename } }, tx as any);
-    });
+    await agregarVersion(id, file, { userId: actor(req) });
     res.status(201).json(await una(id));
   }));
 
