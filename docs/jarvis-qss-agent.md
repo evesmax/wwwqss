@@ -40,3 +40,12 @@ Se aplica al arrancar (`ensureServiceDeskSchema`, idempotente). Reversa manual: 
 
 ## Pruebas
 `RUN_DB_TESTS=1 DB_TEST_ON_BRANCH=1 DATABASE_URL=<rama de pruebas de Neon> npm test`. Sin `DB_TEST_ON_BRANCH=1` la suite se niega a correr contra la base (nunca contra `main`).
+
+
+## MCP remoto de propuestas (solo URL + llave)
+`POST https://<dominio>/mcp` (Streamable HTTP, sin sesión). Se autentica con la misma llave de agente: `Authorization: Bearer qa_…`, y la llave debe tener el permiso `propuestas`. Herramientas: `buscar_oportunidad`, `subir_propuesta` (HTML como texto) y `preparar_subida_archivo` (ZIP/PDF/carpeta: devuelve un `curl` con enlace firmado de un solo uso, 10 min, atado a la llave; rotar o revocar la llave lo invalida). Las reglas de "ya existe: confirmar" son las mismas que en el MCP local.
+
+Conectar Claude Code (la llave se carga en TU terminal, no en archivos del repo):
+`claude mcp add --transport http qss-propuestas https://<dominio>/mcp --header "Authorization: Bearer $QSS_DESK_AGENT_KEY"`
+
+Solo existe cuando `SD_ENABLED=true`. El MCP local de `mcp/` sigue siendo el que ofrece las herramientas de tickets.

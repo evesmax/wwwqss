@@ -37,7 +37,7 @@ export function parseId(raw: string): number {
 }
 
 export const titulo = z.string().trim().min(1, "El título es obligatorio").max(150, "El título admite máximo 150 caracteres");
-const nota = z.string().trim().max(500, "La nota admite máximo 500 caracteres").default("");
+export const nota = z.string().trim().max(500, "La nota admite máximo 500 caracteres").default("");
 const patchSchema = z.object({ titulo: titulo.optional(), activa: z.boolean().optional() }).strict()
   .refine((v) => v.titulo !== undefined || v.activa !== undefined, "Nada que cambiar");
 const retiroSchema = z.object({ retirada: z.boolean() }).strict();

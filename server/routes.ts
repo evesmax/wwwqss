@@ -15,6 +15,7 @@ import { generateContentStreamTracked } from "./aiUsage";
 import { registerCatalogRoutes } from "./catalogRoutes";
 import { registerPropuestaRoutes } from "./propuestas/adminRoutes";
 import { registerPropuestaAgentRoutes } from "./propuestas/agentRoutes";
+import { registerMcpRemote } from "./propuestas/mcpRemote";
 import { registerPropuestaPublicRoutes } from "./propuestas/publicRoutes";
 import { registerPipelineRoutes } from "./pipelineRoutes";
 import { registerSalesAgentRoutes } from "./salesAgentRoutes";
@@ -114,7 +115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerPropuestaRoutes(app, requireAuth);
   registerPropuestaPublicRoutes(app);
   registerSalesAgentRoutes(app);
-  if (process.env.SD_ENABLED === "true") { registerDeskRoutes(app, requireAuth); registerPortalRoutes(app); registerPropuestaAgentRoutes(app); }
+  if (process.env.SD_ENABLED === "true") { registerDeskRoutes(app, requireAuth); registerPortalRoutes(app); registerPropuestaAgentRoutes(app); registerMcpRemote(app); }
 
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
