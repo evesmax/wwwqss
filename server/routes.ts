@@ -97,11 +97,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       secret: sessionSecret(),
       resave: false,
       saveUninitialized: false,
+      // La sesión vence tras 48 h sin actividad (cada petición renueva el plazo) o al salir;
+      // solo entonces se vuelve a pedir contraseña y 2FA.
+      rolling: true,
       cookie: {
         secure: process.env.NODE_ENV === "production",
         httpOnly: true,
         sameSite: "lax",
-        maxAge: 24 * 60 * 60 * 1000,
+        maxAge: 48 * 60 * 60 * 1000,
       },
     })
   );
