@@ -19,6 +19,7 @@ import { registerTimeReportRoutes } from "./timeReportRoutes";
 import { registerFeatureRoutes } from "./featureRoutes";
 import { registerProjectRoutes } from "./projectRoutes";
 import { registerProjectItemRoutes } from "./projectItemRoutes";
+import { registerConsoleRoutes } from "./consoleRoutes";
 import { writeAudit } from "./audit";
 import { getSmtpPublic, saveSmtpConfig } from "./settings";
 import { sendEmail } from "./emailService";
@@ -90,6 +91,7 @@ export function registerDeskRoutes(app: Express, requireAuth: RequestHandler) {
   registerFeatureRoutes(app, auth);
   registerProjectRoutes(app, auth);
   registerProjectItemRoutes(app, auth);
+  registerConsoleRoutes(app, auth);
 
   // ---- Products ----
   const productSchema = z.object({ code: z.string().trim().min(1).max(40), name: z.string().trim().min(1), active: z.boolean().default(true) });
