@@ -21,6 +21,7 @@ import { registerPipelineRoutes } from "./pipelineRoutes";
 import { registerSalesAgentRoutes } from "./salesAgentRoutes";
 import { registerDeskRoutes } from "./serviceDesk/routes";
 import { registerPortalRoutes } from "./serviceDesk/portalRoutes";
+import { requireAdministration } from "./userAdminGuard";
 
 declare module "express-session" {
   interface SessionData {
@@ -302,7 +303,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/admin/users", requireAuth, async (req: Request, res: Response) => {
+  app.post("/api/admin/users", requireAuth, requireAdministration("users.create"), async (req: Request, res: Response) => {
     try {
       const { username, password, fullName, email, active, roleIds } = req.body;
       const hashedPw = hashPassword(password);
@@ -327,7 +328,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/admin/users/:id", requireAuth, async (req: Request, res: Response) => {
+  app.put("/api/admin/users/:id", requireAuth, requireAdministration("users.edit"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       const { username, fullName, email, active, password, roleIds } = req.body;
@@ -355,7 +356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/admin/users/:id", requireAuth, async (req: Request, res: Response) => {
+  app.delete("/api/admin/users/:id", requireAuth, requireAdministration("users.delete"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (id === req.session.userId) {
@@ -388,7 +389,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/admin/roles", requireAuth, async (req: Request, res: Response) => {
+  app.post("/api/admin/roles", requireAuth, requireAdministration("roles.create"), async (req: Request, res: Response) => {
     try {
       const { name, description, permissionIds } = req.body;
       const [newRole] = await db.insert(roles).values({ name, description }).returning();
@@ -408,7 +409,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/admin/roles/:id", requireAuth, async (req: Request, res: Response) => {
+  app.put("/api/admin/roles/:id", requireAuth, requireAdministration("roles.edit"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       const { name, description, permissionIds } = req.body;
@@ -431,7 +432,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/admin/roles/:id", requireAuth, async (req: Request, res: Response) => {
+  app.delete("/api/admin/roles/:id", requireAuth, requireAdministration("roles.delete"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       await db.delete(rolePermissions).where(eq(rolePermissions.roleId, id));
@@ -452,7 +453,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/admin/permissions", requireAuth, async (req: Request, res: Response) => {
+  app.post("/api/admin/permissions", requireAuth, requireAdministration("roles.edit"), async (req: Request, res: Response) => {
     try {
       const { key, description, module } = req.body;
       const [newPerm] = await db.insert(permissions).values({ key, description, module }).returning();
