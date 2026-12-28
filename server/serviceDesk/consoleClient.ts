@@ -50,8 +50,8 @@ export async function consoleRequest(
     throw new ConsoleError(502, `${product.name} no responde`);
   }
   const data = await res.json().catch(() => null);
-  // Un rechazo de negocio (400/403) se muestra tal cual; lo demás es una falla de conexión o configuración.
-  if ((res.status === 400 || res.status === 403) && typeof data?.message === "string") throw new ConsoleError(400, data.message);
+  // Rechazos de negocio (400/403) y "no configurado" (503) se muestran tal cual; lo demás es una falla de conexión.
+  if ([400, 403, 503].includes(res.status) && typeof data?.message === "string") throw new ConsoleError(res.status === 503 ? 503 : 400, data.message);
   if (!res.ok || data === null) throw new ConsoleError(502, `${product.name} respondió con error (${res.status})`);
   return data;
 }

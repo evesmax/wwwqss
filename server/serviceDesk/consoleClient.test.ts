@@ -32,4 +32,6 @@ test("errores: sin configuración, producto desconocido, caído o con respuesta 
   await assert.rejects(consoleRequest(env, "QNEXUSCONTROL", "/tenants", { actor, fetchImpl: (async () => { throw new Error("ECONNREFUSED " + KEY); }) as typeof fetch }), fails(502));
   await assert.rejects(consoleRequest(env, "QNEXUSCONTROL", "/users/reset-link", { actor, fetchImpl: reply(403, { message: "No se generan enlaces" }) }),
     (e: unknown) => e instanceof ConsoleError && e.status === 400 && e.message === "No se generan enlaces");
+  await assert.rejects(consoleRequest(env, "QNEXUSCONTROL", "/users/reset-link", { actor, fetchImpl: reply(503, { message: "Falta configurar" }) }),
+    (e: unknown) => e instanceof ConsoleError && e.status === 503 && e.message === "Falta configurar");
 });
