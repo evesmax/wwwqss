@@ -98,7 +98,7 @@ export default function UsersPage() {
       setShowModal(false);
       fetchData();
     } catch (err: any) {
-      setError(err.message?.includes("400") ? "El nombre de usuario ya existe" : "Error al guardar");
+      setError(err.message?.startsWith("403") ? "No tienes permiso para esta acción" : err.message?.includes("400") ? "El nombre de usuario ya existe" : "Error al guardar");
     }
   };
 
@@ -108,7 +108,7 @@ export default function UsersPage() {
       await apiRequest("DELETE", `/api/admin/users/${id}`);
       fetchData();
     } catch (err: any) {
-      setError(err.message?.includes("400") ? "No puedes eliminar tu propio usuario" : "Error al eliminar");
+      setError(err.message?.startsWith("403") ? "No tienes permiso para esta acción" : err.message?.includes("400") ? "No puedes eliminar tu propio usuario" : "Error al eliminar");
     }
   };
 

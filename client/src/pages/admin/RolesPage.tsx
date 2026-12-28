@@ -73,7 +73,7 @@ export default function RolesPage() {
       setShowModal(false);
       fetchData();
     } catch (err: any) {
-      setError(err.message?.includes("400") ? "El nombre del rol ya existe" : "Error al guardar");
+      setError(err.message?.startsWith("403") ? "No tienes permiso para esta acción" : err.message?.includes("400") ? "El nombre del rol ya existe" : "Error al guardar");
     }
   };
 
@@ -82,8 +82,8 @@ export default function RolesPage() {
     try {
       await apiRequest("DELETE", `/api/admin/roles/${id}`);
       fetchData();
-    } catch {
-      setError("Error al eliminar");
+    } catch (err: any) {
+      setError(err.message?.startsWith("403") ? "No tienes permiso para esta acción" : "Error al eliminar");
     }
   };
 

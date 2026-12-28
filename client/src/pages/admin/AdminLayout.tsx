@@ -30,6 +30,7 @@ import {
   Activity,
   FileText,
   KeyRound,
+  Server,
 } from "lucide-react";
 import ChangePasswordModal from "./ChangePasswordModal";
 import GeminiChat from "./GeminiChat";
@@ -127,6 +128,7 @@ export default function AdminLayout({ user, onLogout, children }: AdminLayoutPro
           {user.deskEnabled && renderMenuItem({ path: "/soporte/funcionalidades", label: "Funcionalidades", icon: Rocket })}
           {user.deskEnabled && renderMenuItem({ path: "/soporte/informes", label: "Informes mensuales", icon: FileText })}
           {user.deskEnabled && renderMenuItem({ path: "/soporte/sdk", label: "SDK / Widget", icon: Code2 })}
+          {user.deskEnabled && deskOwner && renderMenuItem({ path: "/soporte/instancias", label: "Instancias", icon: Server })}
           {user.deskEnabled && deskOwner && renderMenuItem({ path: "/soporte/llaves-agente", label: "Llaves de agente", icon: KeyRound })}
           {user.deskEnabled && renderMenuItem({ path: "/soporte/importar", label: "Importar tickets", icon: Upload })}
           {user.deskEnabled && renderMenuItem({ path: "/soporte/correo", label: "Correo saliente", icon: Mail })}
