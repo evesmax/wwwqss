@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import InstancesPage, { groupPeople, usageLabel, type Tenant, type TenantUser } from "./InstancesPage";
+import InstancesPage from "./InstancesPage";
+import { groupPeople, summarize, usageLabel, type Tenant, type TenantUser } from "./instancesData";
 
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest }));
@@ -32,6 +33,8 @@ function setup({ configured = true, fail = "" } = {}) {
 }
 
 beforeEach(() => { apiRequest.mockReset(); });
+const goTo = async (name: string) => userEvent.click(await screen.findByRole("tab", { name: new RegExp(name) }));
+const firstColumn = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
 afterEach(cleanup);
 
 describe("usageLabel", () => {
@@ -56,6 +59,7 @@ describe("groupPeople", () => {
 describe("InstancesPage", () => {
   it("filtra a quienes tienen varias empresas", async () => {
     setup(); render(<InstancesPage />);
+    await goTo("Usuarios");
     await screen.findByText("Beto Ruiz");
     await userEvent.click(screen.getByLabelText("Solo con varias empresas"));
     expect(screen.queryByText("Beto Ruiz")).toBeNull();
@@ -64,6 +68,7 @@ describe("InstancesPage", () => {
 
   it("restablece solo las empresas marcadas y muestra el enlace al copiar", async () => {
     setup(); render(<InstancesPage />);
+    await goTo("Usuarios");
     const row = (await screen.findByText("Ana López")).closest("tr")!;
     await userEvent.click(within(row).getByRole("button", { name: "Restablecer" }));
     const dialog = screen.getByRole("dialog");
@@ -84,5 +89,56 @@ describe("InstancesPage", () => {
     setup({ configured: false }); render(<InstancesPage />);
     expect(await screen.findByText(/no está configurado/)).toBeTruthy();
     expect(apiRequest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("resumen", () => {
+  const list = [
+    tenant(1, "A", { activity: [{ key: "quotes", label: "Cotizaciones", last7: 2, last30: 5, lastAt: null }] }),
+    tenant(2, "B", { lastLoginAt: daysAgo(3) }),
+    tenant(3, "C"),
+    tenant(4, "D", { active: false }),
+  ];
+  it("cuenta el uso solo en empresas activas y suma las operaciones", () => {
+    expect(summarize(list, USERS, NOW)).toMatchObject({
+      active: 3, inactive: 1, usage: { "En uso": 1, "Poco uso": 1, "Sin uso": 1 },
+      people: 2, multiCompany: 1, ops7: 2, ops30: 5,
+      byOperation: [{ label: "Cotizaciones", last7: 2, last30: 5 }],
+    });
+  });
+
+  it("es la vista inicial y cada tarjeta abre la tabla filtrada", async () => {
+    setup(); render(<InstancesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /Sin uso/ }));
+    expect(screen.getByRole("tab", { name: /Empresas/ }).getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByLabelText("Uso") as HTMLSelectElement).value).toBe("Sin uso");
+  });
+});
+
+describe("filtros y orden", () => {
+  it("ordena empresas al pulsar el encabezado y lo invierte al repetir", async () => {
+    setup(); render(<InstancesPage />);
+    await goTo("Empresas");
+    await userEvent.click(screen.getByRole("button", { name: "Empresa" }));
+    expect(firstColumn()).toEqual(["Empresa B", "Empresa A"]);
+    await userEvent.click(screen.getByRole("button", { name: "Empresa" }));
+    expect(firstColumn()).toEqual(["Empresa A", "Empresa B"]);
+  });
+
+  it("filtra empresas por nombre", async () => {
+    setup(); render(<InstancesPage />);
+    await goTo("Empresas");
+    await userEvent.type(screen.getByPlaceholderText("Buscar empresa"), "b");
+    expect(firstColumn()).toEqual(["Empresa B"]);
+  });
+
+  it("filtra usuarios por empresa y por inicio de sesión", async () => {
+    setup(); render(<InstancesPage />);
+    await goTo("Usuarios");
+    await userEvent.selectOptions(screen.getByLabelText("Empresa"), "2");
+    expect(firstColumn()).toEqual(["Ana López"]);
+    await userEvent.selectOptions(screen.getByLabelText("Empresa"), "");
+    await userEvent.selectOptions(screen.getByLabelText("Inicio de sesión"), "never");
+    expect(firstColumn()).toEqual(["Beto Ruiz"]);
   });
 });
