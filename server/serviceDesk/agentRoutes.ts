@@ -1,7 +1,7 @@
 // API for coding agents (MCP). Auth: Bearer <keyId>.<secret> (see agentAuth.ts). Scope: the key's product_ids.
 import crypto from "crypto";
 import { type Express, type RequestHandler, type Response } from "express";
-import { and, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
 import { sdAgentKeys, sdAgentAudit, sdProducts, sdInstances, sdTickets, sdTicketEvents, sdTicketComments, sdTimeEntries, sdTicketAttachments, sdAccounts, clientes } from "@shared/schema";
@@ -59,7 +59,7 @@ export function registerAgentRoutes(app: Express, auth: RequestHandler[]) {
 
   app.get(`${A}/tickets`, agentAuth, wrap(async (req, res) => {
     const ids = scoped(req);
-    const q = z.object({ product: z.string().max(50).optional(), status: z.string().max(40).optional(), open: z.enum(["1", "0"]).optional() }).parse(req.query);
+    const q = z.object({ product: z.string().max(50).optional(), status: z.string().max(40).optional(), open: z.enum(["1", "0"]).optional(), q: z.string().trim().min(2).max(100).optional() }).parse(req.query);
     if (!ids.length) return res.json([]);
     const conds = [inArray(sdTickets.productId, ids)];
     if (q.product) {
@@ -69,6 +69,10 @@ export function registerAgentRoutes(app: Express, auth: RequestHandler[]) {
     }
     if (q.status) conds.push(eq(sdTickets.status, q.status));
     if (q.open === "1" || (!q.status && q.open !== "0")) conds.push(notInArray(sdTickets.status, CLOSED));
+    if (q.q) {
+      const like = `%${q.q.replace(/[\\%_]/g, "\\$&")}%`;
+      conds.push(or(ilike(sdTickets.title, like), ilike(sdTickets.description, like))!);
+    }
     const rows = await db.select({
       id: sdTickets.id, key: sdTickets.key, title: sdTickets.title, type: sdTickets.type, status: sdTickets.status, severity: sdTickets.severity,
       productCode: sdProducts.code, createdAt: sdTickets.createdAt, updatedAt: sdTickets.updatedAt,

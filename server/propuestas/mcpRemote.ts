@@ -1,16 +1,17 @@
 // MCP remoto (Streamable HTTP, sin sesión): un agente se conecta con solo la URL y su llave (Authorization: Bearer qa_…).
-// Expone únicamente las herramientas de propuestas; las del service desk dependen del directorio local y siguen en mcp/.
+// Qué herramientas ofrece sale de los permisos de la llave. Atender y liberar tickets sigue en el MCP local de mcp/.
 import type { Express, Request, RequestHandler, Response } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import { agentAuth, type AgentReq } from "../serviceDesk/agentAuth";
-import { buscarOportunidades, decidirSubida, requirePropuestas, subirPropuesta, type Destino } from "./agentRoutes";
+import { buscarOportunidades, decidirSubida, subirPropuesta, type Destino } from "./agentRoutes";
 import { HttpError } from "./adminRoutes";
 import { validatePropuestaFile } from "./rules";
 import { signUpload, UPLOAD_TTL_MS } from "./uploadToken";
+import { INSTRUCCIONES_TICKETS, registerTicketTools } from "../serviceDesk/mcpTicketTools";
 
-const INSTRUCCIONES = `Propuestas del CRM de QSS. Flujo: (1) si no tienes el código de la oportunidad, busca con buscar_oportunidad. (2) Sube con subir_propuesta (HTML como texto) o, para ZIP/PDF/carpeta, con preparar_subida_archivo y luego curl. Si la oportunidad ya tiene propuestas, NO se sustituye nada: el servidor te lista las existentes; pregunta al usuario si agrega una versión nueva a una (propuesta_id + confirmado_por_usuario=true) o crea otra opción (nueva_opcion=true y titulo). Nunca marques confirmado_por_usuario sin que el usuario lo haya aprobado en esta conversación. Nunca imprimas la llave del agente.`;
+const INSTRUCCIONES_PROPUESTAS = `Propuestas del CRM de QSS. Flujo: (1) si no tienes el código de la oportunidad, busca con buscar_oportunidad. (2) Sube con subir_propuesta (HTML como texto) o, para ZIP/PDF/carpeta, con preparar_subida_archivo y luego curl. Si la oportunidad ya tiene propuestas, NO se sustituye nada: el servidor te lista las existentes; pregunta al usuario si agrega una versión nueva a una (propuesta_id + confirmado_por_usuario=true) o crea otra opción (nueva_opcion=true y titulo). Nunca marques confirmado_por_usuario sin que el usuario lo haya aprobado en esta conversación. Nunca imprimas la llave del agente.`;
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: e instanceof HttpError ? e.message : (console.error("MCP remoto:", (e as Error)?.message), "Error del servidor") }] });
@@ -38,7 +39,11 @@ function exito(b: any): string {
 function buildServer(req: Request): McpServer {
   const { key } = (req as AgentReq).agent;
   const base = (process.env.PUBLIC_BASE_URL ?? `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
-  const server = new McpServer({ name: "qss-propuestas", version: "1.0.0" }, { instructions: INSTRUCCIONES });
+  const { permissions } = (req as AgentReq).agent;
+  const propuestas = permissions.includes("propuestas");
+  const server = new McpServer({ name: "qss", version: "1.1.0" }, { instructions: [INSTRUCCIONES_TICKETS, propuestas ? INSTRUCCIONES_PROPUESTAS : ""].filter(Boolean).join("\n\n") });
+  registerTicketTools(server, req, permissions);
+  if (!propuestas) return server;
 
   server.tool("buscar_oportunidad", "Busca oportunidades del CRM por código, nombre o cliente y muestra sus propuestas actuales (con link).", {
     texto: z.string().min(2).max(100).describe("Código (ej. OP-0012), parte del nombre de la oportunidad o del cliente"),
@@ -76,7 +81,7 @@ function buildServer(req: Request): McpServer {
   return server;
 }
 
-export function registerMcpRemote(app: Express, auth: RequestHandler[] = [agentAuth, requirePropuestas]): void {
+export function registerMcpRemote(app: Express, auth: RequestHandler[] = [agentAuth]): void {
   app.post("/mcp", ...auth, async (req: Request, res: Response) => {
     const call = req.body?.method === "tools/call" ? String(req.body?.params?.name ?? "") : "";
     res.locals.auditAction = call ? `mcp:${call.slice(0, 40)}` : `mcp:${String(req.body?.method ?? "").slice(0, 40)}`;
